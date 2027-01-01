@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="400" viewBox="0 0 300 400">
+  <g fill="none" stroke="#142896" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Outer ornamental frame -->
+    <rect x="44" y="54" width="212" height="292" rx="18" stroke-width="14" />
+    <!-- Inner crisp frame -->
+    <rect x="66" y="76" width="168" height="248" rx="8" stroke-width="5" />
+    <!-- Traditional fretwork corner accents -->
+    <path d="M 66 106 H 96 V 76" stroke-width="6" />
+    <path d="M 234 106 H 204 V 76" stroke-width="6" />
+    <path d="M 66 294 H 96 V 324" stroke-width="6" />
+    <path d="M 234 294 H 204 V 324" stroke-width="6" />
+    <!-- Subtle geometric side notches -->
+    <line x1="120" y1="65" x2="180" y2="65" stroke-width="4" />
+    <line x1="120" y1="335" x2="180" y2="335" stroke-width="4" />
+    <line x1="55" y1="168" x2="55" y2="232" stroke-width="4" />
+    <line x1="245" y1="168" x2="245" y2="232" stroke-width="4" />
+  </g>
+</svg>

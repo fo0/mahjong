@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="400" viewBox="0 0 300 400">
+  <!-- Shared Season group markers: sapphire blue numeral + 4-point star + rounded-square frame -->
+  <text x="40" y="84" font-family="Georgia, serif" font-size="56" font-weight="700" fill="#142896">1</text>
+  <polygon points="246,44 253,58 267,65 253,72 246,86 239,72 225,65 239,58" fill="#142896" />
+  <rect x="42" y="114" width="216" height="232" rx="28" fill="none" stroke="#142896" stroke-width="7" />
+  <rect x="54" y="126" width="192" height="208" rx="20" fill="none" stroke="#142896" stroke-width="2.5" />
+
+  <!-- Season 1: Spring (Frühling) - Rising sun + fresh sprout -->
+  <circle cx="150" cy="186" r="34" fill="#facc15" stroke="#d97706" stroke-width="5" />
+  <path d="M 76 296 Q 150 264 224 296 L 224 318 L 76 318 Z" fill="#86efac" stroke="#15803d" stroke-width="5" stroke-linejoin="round" />
+  <path d="M 150 296 V 224" stroke="#15803d" stroke-width="9" stroke-linecap="round" />
+  <path d="M 150 256 Q 108 242 98 206 Q 138 210 150 246 Z" fill="#22c55e" stroke="#14532d" stroke-width="5" />
+  <path d="M 150 244 Q 192 228 202 192 Q 162 196 150 234 Z" fill="#16a34a" stroke="#14532d" stroke-width="5" />
+</svg>

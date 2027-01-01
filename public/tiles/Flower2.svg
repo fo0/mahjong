@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="400" viewBox="0 0 300 400">
+  <!-- Shared Flower group markers -->
+  <text x="40" y="84" font-family="Georgia, serif" font-size="56" font-weight="700" fill="#b81d4e">2</text>
+  <g transform="translate(246,64)" fill="#b81d4e">
+    <circle cx="0" cy="-12" r="8" />
+    <circle cx="11" cy="-4" r="8" />
+    <circle cx="7" cy="10" r="8" />
+    <circle cx="-7" cy="10" r="8" />
+    <circle cx="-11" cy="-4" r="8" />
+    <circle cx="0" cy="0" r="6" fill="#facc15" />
+  </g>
+  <circle cx="150" cy="228" r="106" fill="none" stroke="#b81d4e" stroke-width="7" />
+  <circle cx="150" cy="228" r="95" fill="none" stroke="#b81d4e" stroke-width="2.5" stroke-dasharray="10 7" />
+
+  <!-- Flower 2: Orchid (Orchidee) -->
+  <path d="M 150 314 Q 106 274 86 218 Q 124 252 150 288 Z" fill="#15803d" stroke="#14532d" stroke-width="4" />
+  <path d="M 150 314 Q 194 274 214 218 Q 176 252 150 288 Z" fill="#15803d" stroke="#14532d" stroke-width="4" />
+  <path d="M 150 312 V 214" stroke="#14532d" stroke-width="8" stroke-linecap="round" />
+  <g transform="translate(150,204)">
+    <ellipse cx="0" cy="-44" rx="22" ry="38" fill="#9333ea" stroke="#581c87" stroke-width="5" />
+    <ellipse cx="-42" cy="4" rx="38" ry="22" transform="rotate(-18 -42 4)" fill="#a855f7" stroke="#581c87" stroke-width="5" />
+    <ellipse cx="42" cy="4" rx="38" ry="22" transform="rotate(18 42 4)" fill="#a855f7" stroke="#581c87" stroke-width="5" />
+    <ellipse cx="-26" cy="40" rx="26" ry="18" transform="rotate(-48 -26 40)" fill="#7e22ce" stroke="#581c87" stroke-width="5" />
+    <ellipse cx="26" cy="40" rx="26" ry="18" transform="rotate(48 26 40)" fill="#7e22ce" stroke="#581c87" stroke-width="5" />
+    <path d="M -20 12 Q 0 56 20 12 Q 0 -6 -20 12 Z" fill="#f59e0b" stroke="#92400e" stroke-width="4" />
+  </g>
+</svg>

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="400" viewBox="0 0 300 400">
+  <!-- Shared Season group markers -->
+  <text x="40" y="84" font-family="Georgia, serif" font-size="56" font-weight="700" fill="#142896">2</text>
+  <polygon points="246,44 253,58 267,65 253,72 246,86 239,72 225,65 239,58" fill="#142896" />
+  <rect x="42" y="114" width="216" height="232" rx="28" fill="none" stroke="#142896" stroke-width="7" />
+  <rect x="54" y="126" width="192" height="208" rx="20" fill="none" stroke="#142896" stroke-width="2.5" />
+
+  <!-- Season 2: Summer (Sommer) - Radiant sun + ocean waves -->
+  <g transform="translate(150,206)">
+    <g fill="#ea580c" stroke="#9a3412" stroke-width="4" stroke-linejoin="round">
+      <polygon points="0,-66 11,-44 -11,-44" />
+      <polygon points="0,-66 11,-44 -11,-44" transform="rotate(45)" />
+      <polygon points="0,-66 11,-44 -11,-44" transform="rotate(90)" />
+      <polygon points="0,-66 11,-44 -11,-44" transform="rotate(135)" />
+      <polygon points="0,-66 11,-44 -11,-44" transform="rotate(180)" />
+      <polygon points="0,-66 11,-44 -11,-44" transform="rotate(225)" />
+      <polygon points="0,-66 11,-44 -11,-44" transform="rotate(270)" />
+      <polygon points="0,-66 11,-44 -11,-44" transform="rotate(315)" />
+    </g>
+    <circle cx="0" cy="0" r="38" fill="#facc15" stroke="#ea580c" stroke-width="6" />
+  </g>
+  <path d="M 74 288 Q 100 272 126 288 T 178 288 T 226 288" fill="none" stroke="#0284c7" stroke-width="9" stroke-linecap="round" />
+  <path d="M 74 310 Q 100 294 126 310 T 178 310 T 226 310" fill="none" stroke="#0369a1" stroke-width="9" stroke-linecap="round" />
+</svg>
