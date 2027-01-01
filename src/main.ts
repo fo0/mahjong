@@ -11,26 +11,25 @@ import {
 import { getLevelConfig, MAX_LEVEL } from './game/levels';
 import { createRandomSeed } from './game/rng';
 import { getActiveTiles, isTileFree } from './game/rules';
-import type { GameState, MovePair } from './game/types';
+import type { MovePair } from './game/types';
+import {
+  clearProfileStorage,
+  createFreshProfile,
+  loadProfile,
+  recordGameOutcome,
+  saveProfile,
+  type ProfileSaveV1,
+} from './storage/save';
 import './styles/main.css';
 import { createBoardView } from './ui/board';
 import {
   createDialogView,
   type DialogKind,
   type InstallViewState,
-  type LevelStatsView,
   type UpdateViewState,
 } from './ui/dialogs';
 import { formatTime } from './ui/format';
 import { createToast } from './ui/toast';
-
-function createInitialStats(): Record<string, LevelStatsView> {
-  const stats: Record<string, LevelStatsView> = {};
-  for (let i = 1; i <= MAX_LEVEL; i += 1) {
-    stats[String(i)] = { played: 0, won: 0, bestTimeMs: null };
-  }
-  return stats;
-}
 
 const appRoot = document.getElementById('app');
 if (!appRoot) {
@@ -114,15 +113,14 @@ appRoot.append(topbar, stageEl);
 
 const toast = createToast(appRoot);
 
-// Application runtime state (persistence wired in Step 3, PWA wired in Step 4)
-let game: GameState = createGameState(1, createRandomSeed()).state;
-let highestLevel = 1;
-let dimBlocked = true;
-let stats: Record<string, LevelStatsView> = createInitialStats();
+// Load persisted profile
+const initialLoad = loadProfile(window.localStorage);
+let profile: ProfileSaveV1 = initialLoad.profile;
 let selectedId: number | null = null;
 let hintPair: MovePair | null = null;
 let activeDialog: DialogKind = 'none';
 let lastWonWasBest = false;
+let storagePersistRequested = false;
 
 const installState: InstallViewState = {
   isStandalone: false,
@@ -138,44 +136,46 @@ const updateState: UpdateViewState = {
 
 let lastTickAt = performance.now();
 
+const persistNow = (): void => {
+  try {
+    saveProfile(window.localStorage, profile);
+  } catch {
+    // Storage quota or private mode error should not crash gameplay
+  }
+};
+
 const flushTimer = (): void => {
   const now = performance.now();
   const delta = now - lastTickAt;
   lastTickAt = now;
-  if (game.status === 'playing' && !document.hidden && delta > 0) {
-    game = { ...game, elapsedMs: game.elapsedMs + Math.round(delta) };
+  if (profile.game.status === 'playing' && !document.hidden && delta > 0) {
+    profile = {
+      ...profile,
+      game: {
+        ...profile.game,
+        elapsedMs: profile.game.elapsedMs + Math.round(delta),
+      },
+    };
   }
 };
 
-const recordOutcomeIfNeeded = (): void => {
-  if ((game.status !== 'won' && game.status !== 'lost') || game.countedInStats) {
+const requestPersistentStorageOnce = (): void => {
+  if (storagePersistRequested) {
     return;
   }
-  const key = String(game.level);
-  const entry = stats[key] ?? { played: 0, won: 0, bestTimeMs: null };
-  const nextEntry: LevelStatsView = {
-    played: entry.played + 1,
-    won: game.status === 'won' ? entry.won + 1 : entry.won,
-    bestTimeMs: entry.bestTimeMs,
-  };
-  lastWonWasBest = false;
-  if (game.status === 'won') {
-    if (entry.bestTimeMs === null || game.elapsedMs < entry.bestTimeMs) {
-      nextEntry.bestTimeMs = game.elapsedMs;
-      lastWonWasBest = true;
-    }
-    highestLevel = Math.min(MAX_LEVEL, Math.max(highestLevel, game.level + 1));
+  storagePersistRequested = true;
+  if (navigator.storage && typeof navigator.storage.persist === 'function') {
+    void navigator.storage.persist().catch(() => false);
   }
-  stats = { ...stats, [key]: nextEntry };
-  game = { ...game, countedInStats: true };
 };
 
 const syncDialogWithGameStatus = (): void => {
-  if (game.status === 'won') {
+  const status = profile.game.status;
+  if (status === 'won') {
     activeDialog = 'won';
-  } else if (game.status === 'lost') {
+  } else if (status === 'lost') {
     activeDialog = 'lost';
-  } else if (game.status === 'stuck') {
+  } else if (status === 'stuck') {
     activeDialog = 'stuck';
   } else if (activeDialog === 'stuck' || activeDialog === 'won' || activeDialog === 'lost') {
     activeDialog = 'none';
@@ -184,76 +184,86 @@ const syncDialogWithGameStatus = (): void => {
 
 const startLevel = (levelNumber: number): void => {
   const clamped = Math.max(1, Math.min(MAX_LEVEL, levelNumber));
-  game = createGameState(clamped, createRandomSeed()).state;
-  highestLevel = Math.max(highestLevel, clamped);
+  const { state } = createGameState(clamped, createRandomSeed());
+  profile = {
+    ...profile,
+    currentLevel: clamped,
+    highestLevel: Math.max(profile.highestLevel, clamped),
+    game: state,
+  };
   selectedId = null;
   hintPair = null;
   activeDialog = 'none';
   lastWonWasBest = false;
   lastTickAt = performance.now();
+  persistNow();
   renderAll();
 };
 
 const handleShuffleAction = (): void => {
   flushTimer();
-  const result = applyShuffle(game, createRandomSeed());
+  const result = applyShuffle(profile.game, createRandomSeed());
   if (!result.ok) {
     toast.show('Mischen ist bei dieser Steinlage nicht möglich.');
+    persistNow();
     renderAll();
     return;
   }
-  game = result.state;
+  profile = { ...profile, game: result.state };
   selectedId = null;
   hintPair = null;
   syncDialogWithGameStatus();
+  persistNow();
   renderAll();
 };
 
 const handleUndoAction = (): void => {
   flushTimer();
-  const next = undoLastMove(game);
+  const next = undoLastMove(profile.game);
   if (!next) {
     return;
   }
-  game = next;
+  profile = { ...profile, game: next };
   selectedId = null;
   hintPair = null;
   syncDialogWithGameStatus();
+  persistNow();
   renderAll();
 };
 
 const handleHintAction = (): void => {
-  if (game.status !== 'playing') {
+  if (profile.game.status !== 'playing') {
     return;
   }
-  // If an active hint pair is still free on the board, keep it highlighted without spending another hint
   if (hintPair) {
-    const a = game.tiles.find((t) => t.id === hintPair![0]);
-    const b = game.tiles.find((t) => t.id === hintPair![1]);
-    if (a && b && isTileFree(a, game.tiles) && isTileFree(b, game.tiles)) {
+    const a = profile.game.tiles.find((t) => t.id === hintPair![0]);
+    const b = profile.game.tiles.find((t) => t.id === hintPair![1]);
+    if (a && b && isTileFree(a, profile.game.tiles) && isTileFree(b, profile.game.tiles)) {
       renderAll();
       return;
     }
   }
-  const result = useHint(game);
+  flushTimer();
+  const result = useHint(profile.game);
   if (!result) {
     return;
   }
-  game = result.state;
+  profile = { ...profile, game: result.state };
   hintPair = result.pair;
   selectedId = null;
+  persistNow();
   renderAll();
 };
 
 const handleTileClick = (tileId: number): void => {
-  if (game.status !== 'playing' || activeDialog !== 'none') {
+  if (profile.game.status !== 'playing' || activeDialog !== 'none') {
     return;
   }
-  const tile = game.tiles.find((t) => t.id === tileId);
+  const tile = profile.game.tiles.find((t) => t.id === tileId);
   if (!tile || tile.removed) {
     return;
   }
-  if (!isTileFree(tile, game.tiles)) {
+  if (!isTileFree(tile, profile.game.tiles)) {
     boardView.shakeTile(tileId);
     return;
   }
@@ -270,16 +280,19 @@ const handleTileClick = (tileId: number): void => {
     return;
   }
 
-  const prev = game.tiles.find((t) => t.id === selectedId);
+  const prev = profile.game.tiles.find((t) => t.id === selectedId);
   if (prev && prev.groupId === tile.groupId) {
     flushTimer();
-    const next = removePair(game, prev.id, tile.id);
+    const next = removePair(profile.game, prev.id, tile.id);
     if (next) {
-      game = next;
+      requestPersistentStorageOnce();
+      const recorded = recordGameOutcome({ ...profile, game: next });
+      profile = recorded.profile;
+      lastWonWasBest = recorded.isNewBestTime;
       selectedId = null;
       hintPair = null;
-      recordOutcomeIfNeeded();
       syncDialogWithGameStatus();
+      persistNow();
       renderAll();
       return;
     }
@@ -300,7 +313,14 @@ const dialogView = createDialogView(appRoot, {
     }
   },
   onToggleDimBlocked: (enabled) => {
-    dimBlocked = enabled;
+    profile = {
+      ...profile,
+      settings: {
+        ...profile.settings,
+        dimBlocked: enabled,
+      },
+    };
+    persistNow();
     renderAll();
   },
   onRequestGiveUp: () => {
@@ -309,11 +329,14 @@ const dialogView = createDialogView(appRoot, {
   },
   onConfirmGiveUp: () => {
     flushTimer();
-    game = giveUp(game);
+    const lostGame = giveUp(profile.game);
+    const recorded = recordGameOutcome({ ...profile, game: lostGame });
+    profile = recorded.profile;
+    lastWonWasBest = false;
     selectedId = null;
     hintPair = null;
-    recordOutcomeIfNeeded();
     activeDialog = 'lost';
+    persistNow();
     renderAll();
   },
   onRequestDeleteProfile: () => {
@@ -321,19 +344,24 @@ const dialogView = createDialogView(appRoot, {
     renderAll();
   },
   onConfirmDeleteProfile: () => {
-    stats = createInitialStats();
-    highestLevel = 1;
-    dimBlocked = true;
-    startLevel(1);
+    clearProfileStorage(window.localStorage);
+    profile = createFreshProfile(createRandomSeed());
+    selectedId = null;
+    hintPair = null;
+    activeDialog = 'none';
+    lastWonWasBest = false;
+    lastTickAt = performance.now();
+    persistNow();
+    renderAll();
   },
   onNextLevel: () => {
-    startLevel(game.level + 1);
+    startLevel(profile.game.level + 1);
   },
   onRetryLevel: () => {
-    startLevel(game.level);
+    startLevel(profile.game.level);
   },
   onPreviousLevel: () => {
-    startLevel(Math.max(1, game.level - 1));
+    startLevel(Math.max(1, profile.game.level - 1));
   },
   onStuckShuffle: () => {
     handleShuffleAction();
@@ -343,9 +371,12 @@ const dialogView = createDialogView(appRoot, {
   },
   onStuckGiveUp: () => {
     flushTimer();
-    game = giveUp(game);
-    recordOutcomeIfNeeded();
+    const lostGame = giveUp(profile.game);
+    const recorded = recordGameOutcome({ ...profile, game: lostGame });
+    profile = recorded.profile;
+    lastWonWasBest = false;
     activeDialog = 'lost';
+    persistNow();
     renderAll();
   },
   onTriggerInstall: () => {
@@ -360,6 +391,7 @@ const dialogView = createDialogView(appRoot, {
 });
 
 const renderHud = (): void => {
+  const { game } = profile;
   const cfg = getLevelConfig(game.level);
   const remaining = getActiveTiles(game.tiles).length;
   levelEl.textContent = `Stufe ${cfg.level} · ${cfg.name}`;
@@ -387,19 +419,20 @@ const renderHud = (): void => {
 };
 
 const renderAll = (): void => {
+  const { game } = profile;
   const cfg = getLevelConfig(game.level);
   renderHud();
   boardView.render({
     game,
     selectedId,
     hintPair,
-    dimBlocked,
+    dimBlocked: profile.settings.dimBlocked,
   });
   dialogView.render({
     kind: activeDialog,
     level: game.level,
     levelName: cfg.name,
-    highestLevel,
+    highestLevel: profile.highestLevel,
     elapsedMs: game.elapsedMs,
     isNewBestTime: lastWonWasBest,
     gameStatus: game.status,
@@ -407,8 +440,8 @@ const renderAll = (): void => {
     undosLeft: game.undosLeft,
     canShuffle: game.status === 'stuck' ? canShuffle(game) : game.shufflesLeft > 0,
     shufflesLeft: game.shufflesLeft,
-    dimBlocked,
-    stats,
+    dimBlocked: profile.settings.dimBlocked,
+    stats: profile.stats,
     install: installState,
     update: updateState,
   });
@@ -419,6 +452,7 @@ undoCtrl.button.addEventListener('click', handleUndoAction);
 shuffleCtrl.button.addEventListener('click', handleShuffleAction);
 menuCtrl.button.addEventListener('click', () => {
   flushTimer();
+  persistNow();
   activeDialog = 'menu';
   renderAll();
 });
@@ -435,16 +469,36 @@ window.addEventListener('keydown', (event) => {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     flushTimer();
+    persistNow();
   } else {
     lastTickAt = performance.now();
   }
 });
 
+window.addEventListener('pagehide', () => {
+  flushTimer();
+  persistNow();
+});
+
+window.addEventListener('beforeunload', () => {
+  flushTimer();
+  persistNow();
+});
+
 window.setInterval(() => {
-  if (game.status === 'playing' && !document.hidden) {
+  if (profile.game.status === 'playing' && !document.hidden) {
     flushTimer();
-    timerEl.textContent = formatTime(game.elapsedMs);
+    timerEl.textContent = formatTime(profile.game.elapsedMs);
   }
 }, 1000);
 
+// Ensure already-won/lost/stuck saved games restore their exact dialog on startup
+syncDialogWithGameStatus();
 renderAll();
+
+if (initialLoad.recoveredFromCorrupt) {
+  toast.show(
+    'Der gespeicherte Spielstand war beschädigt und wurde gesichert. Ein neues Profil wurde gestartet.',
+    7000,
+  );
+}
