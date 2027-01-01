@@ -12,6 +12,8 @@ import { getLevelConfig, MAX_LEVEL } from './game/levels';
 import { createRandomSeed } from './game/rng';
 import { getActiveTiles, isTileFree } from './game/rules';
 import type { MovePair } from './game/types';
+import { createInstallController } from './pwa/install';
+import { createUpdateController } from './pwa/updater';
 import {
   clearProfileStorage,
   createFreshProfile,
@@ -22,12 +24,7 @@ import {
 } from './storage/save';
 import './styles/main.css';
 import { createBoardView } from './ui/board';
-import {
-  createDialogView,
-  type DialogKind,
-  type InstallViewState,
-  type UpdateViewState,
-} from './ui/dialogs';
+import { createDialogView, type DialogKind } from './ui/dialogs';
 import { formatTime } from './ui/format';
 import { createToast } from './ui/toast';
 
@@ -113,6 +110,10 @@ appRoot.append(topbar, stageEl);
 
 const toast = createToast(appRoot);
 
+// PWA controllers
+const installController = createInstallController();
+const updateController = createUpdateController();
+
 // Load persisted profile
 const initialLoad = loadProfile(window.localStorage);
 let profile: ProfileSaveV1 = initialLoad.profile;
@@ -121,18 +122,6 @@ let hintPair: MovePair | null = null;
 let activeDialog: DialogKind = 'none';
 let lastWonWasBest = false;
 let storagePersistRequested = false;
-
-const installState: InstallViewState = {
-  isStandalone: false,
-  canPromptInstall: false,
-};
-
-const updateState: UpdateViewState = {
-  installedVersion: typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.0.0',
-  status: 'up-to-date',
-  availableVersion: null,
-  availableNotes: [],
-};
 
 let lastTickAt = performance.now();
 
@@ -380,13 +369,16 @@ const dialogView = createDialogView(appRoot, {
     renderAll();
   },
   onTriggerInstall: () => {
-    // Wired in Step 4
+    void installController.triggerInstall();
   },
   onCheckUpdates: () => {
-    // Wired in Step 4
+    void updateController.checkForUpdates(true);
   },
   onApplyUpdate: () => {
-    // Wired in Step 4
+    void updateController.applyUpdate(() => {
+      flushTimer();
+      persistNow();
+    });
   },
 });
 
@@ -409,7 +401,10 @@ const renderHud = (): void => {
   shuffleCtrl.button.disabled =
     (game.status !== 'playing' && game.status !== 'stuck') || game.shufflesLeft <= 0;
 
+  const installState = installController.getState();
   installCtrl.button.hidden = installState.isStandalone || !installState.canPromptInstall;
+
+  const updateState = updateController.getState();
   const hasUpdate = updateState.status === 'available';
   updateDot.hidden = !hasUpdate;
   menuCtrl.button.setAttribute(
@@ -442,14 +437,25 @@ const renderAll = (): void => {
     shufflesLeft: game.shufflesLeft,
     dimBlocked: profile.settings.dimBlocked,
     stats: profile.stats,
-    install: installState,
-    update: updateState,
+    install: installController.getState(),
+    update: updateController.getState(),
   });
 };
+
+installController.subscribe(() => {
+  renderAll();
+});
+
+updateController.subscribe(() => {
+  renderAll();
+});
 
 hintCtrl.button.addEventListener('click', handleHintAction);
 undoCtrl.button.addEventListener('click', handleUndoAction);
 shuffleCtrl.button.addEventListener('click', handleShuffleAction);
+installCtrl.button.addEventListener('click', () => {
+  void installController.triggerInstall();
+});
 menuCtrl.button.addEventListener('click', () => {
   flushTimer();
   persistNow();
@@ -492,11 +498,13 @@ window.setInterval(() => {
   }
 }, 1000);
 
-// Ensure already-won/lost/stuck saved games restore their exact dialog on startup
 syncDialogWithGameStatus();
 renderAll();
 
-if (initialLoad.recoveredFromCorrupt) {
+const updatedToVersion = updateController.consumeJustUpdatedVersion();
+if (updatedToVersion) {
+  toast.show(`Aktualisiert auf Version ${updatedToVersion}`, 6000);
+} else if (initialLoad.recoveredFromCorrupt) {
   toast.show(
     'Der gespeicherte Spielstand war beschädigt und wurde gesichert. Ein neues Profil wurde gestartet.',
     7000,
